@@ -1,71 +1,22 @@
-# Envy
+# Envy for Elixir
 
-A simple Elixir library to load environment variables from `.env` and
-environment specific env files like `.env.dev`, `.env.test`, etc.
+This fork contains version 1.1.1 of [Blake Williams's Envy](https://github.com/BlakeWilliams/envy). It reads local configuration into the process environment. The [implementation](lib/envy.ex) and [tests](test/envy_test.exs) are small enough to read together.
 
-## Installation
+## Which value wins?
 
-Add envy to your dependencies in `mix.exs`.
-
-```elixir
-def deps do
-  [
-    {:envy, "~> 1.1.1"},
-  ]
-end
-```
-
-## Usage
-
-To load env files you have two options, you can use the autoloader or give the
-library paths to specific files to load itself.
-
-Using `auto_load` you can add the following to your application in `lib/my_application.ex`:
+Suppose `.env` contains `region=local` and `.env.test` contains `region=fixture`. In the test Mix environment, the following returns `"fixture"`.
 
 ```elixir
-defmodule MyApplication do
-  use Application
-
-  def start(_type, _args) do
-    unless Mix.env == :prod do
-      Envy.auto_load
-    end
-    # Existing code
-  end
-end
+Envy.auto_load()
+System.get_env("REGION")
 ```
 
-This will look for `.env` and the mix env specific file. For example if your
-applications `Mix.env` is `dev` then envy will attempt to load `.env.dev`
+The loader reads `.env` first, then the file for `Mix.env`. It skips missing files, uppercases keys and writes each value with `System.put_env`. Later definitions can overwrite existing environment variables.
 
-You can also specify which files to load manually using `Envy.load` which
-accepts a list of files to attempt to load.
+To choose files explicitly, call `Envy.load([".env", ".env.local"])`. A hash starts a comment outside double quotes. For example, `tag="#demo"` preserves the hash. Keep files containing credentials out of version control.
 
-```elixir
-Envy.load([".env"])
-```
+## Original Mix setup
 
-To export `FOO` as `bar` you can add the following line to your env file.
+The upstream package declaration is `{:envy, "~> 1.1.1"}` in the dependencies of `mix.exs`. To load files during application startup, call `Envy.auto_load()` in the appropriate development or test branch. If configuration was evaluated earlier, the historical `Envy.reload_config()` helper reads `config/config.exs` again using `Mix.Config`.
 
-```
-foo=bar
-```
-
-Comments can be added with a `#`.
-
-```
-foo=bar # comments
-```
-
-If you need to use `#` in your values you can use double quotes.
-
-```
-tag="#bar" #comments
-```
-
-## Using Envy in config
-
-If you need environment variables set by envy in `config/` files you can load
-your env files with `Envy.auto_load` or `Envy.load` then call
-`Envy.reload_config` to re-evaluate the config files with the correct
-environment variables set.
+This snapshot targets an older Elixir and Mix API. See [mix.exs](mix.exs) for the original constraints and [LICENSE](LICENSE) for the MIT terms.
